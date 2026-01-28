@@ -1,0 +1,8 @@
+{
+  "name": "monthly-reports",
+  "version": "1.0.0",
+  "description": "Python project for managing and generating monthly reports",
+  "keywords": ["reports", "monthly", "python"],
+  "author": "",
+  "license": "MIT"
+}

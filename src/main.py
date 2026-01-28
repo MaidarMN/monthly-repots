@@ -1,6 +1,8 @@
 import docx
-from docx.shared import Pt
+from docx.shared import Cm, Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_ALIGN_VERTICAL
+from docx.enum.section import WD_ORIENT # Для поворота страницы
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 import os
@@ -9,34 +11,27 @@ from deep_translator import GoogleTranslator
 
 # --- НАСТРОЙКИ ---
 SOURCE_FILE = r"C:\Users\MaidarG\OneDrive - Science and Technology Foundation\Maidar ajil 2025\2026\01\hiisen agil.docx"
-OUTPUT_FILENAME = "Official_Report_Jan2026_Final.docx"
+OUTPUT_FILENAME = "Official_Report_Landscape_Final.docx"
 
-# 1. ОБЯЗАТЕЛЬНЫЙ РАЗДЕЛ (Всегда первый)
+# КАТЕГОРИИ
 SECTION_SYSTEMS = {
-    "title_base": "Цахим систем болон вэб сайт",
-    "keywords": ["сайт", "website", "база", "database", "систем", "аудит", "audit", "proposal", "тендер", "экспертиз"]
+    "key": "SYSTEMS",
+    "title": "Цахим систем\nболон вэб сайт",
+    "keywords": ["сайт", "website", "база", "database", "систем", "аудит", "audit", "proposal", "тендер", "экспертиз", "проект"]
+}
+SECTION_TRAINING = {
+    "key": "TRAINING",
+    "title": "Мэргэжил дээшлүүлэх\nсургалт",
+    "keywords": ["сургалт", "training", "iso", "exam", "экзамен", "сертификат", "kaspersky", "шалгалт", "учёба", "курс", "passed"]
+}
+SECTION_PLANNING = {
+    "key": "PLANNING",
+    "title": "Төлөвлөгөө",
+    "keywords": ["план", "төлөвлөгөө", "бюджет", "budget", "төсөв", "санал", "үнэ", "price"]
 }
 
-# 2. ПЕРЕМЕННЫЕ РАЗДЕЛЫ (Можешь менять этот список каждый месяц)
-# Если задач по категории не найдется, раздел просто не создастся
-VARIABLE_SECTIONS = {
-    "PLANNING": {
-        "title_base": "Төлөвлөгөө",
-        "keywords": ["план", "төлөвлөгөө", "бюджет", "budget", "төсөв", "санал"]
-    },
-    "TRAINING": {
-        "title_base": "Мэргэжил дээшлүүлэх сургалт",
-        "keywords": ["сургалт", "training", "iso", "exam", "экзамен", "сертификат", "kaspersky", "шалгалт"]
-    }
-}
-
-# 3. ОБЯЗАТЕЛЬНЫЙ РАЗДЕЛ (Всегда последний, собирает всё остальное)
-SECTION_SUPPORT = {
-    "title_base": "Цаг үеийн бусад ажил"
-}
-
+# Функция для рамок
 def set_cell_border(cell):
-    """Рисуем рамки таблицы"""
     tc = cell._tc
     tcPr = tc.get_or_add_tcPr()
     for border_name in ["top", "left", "bottom", "right", "insideH", "insideV"]:
@@ -46,127 +41,135 @@ def set_cell_border(cell):
         element.set(qn('w:sz'), '4')
         tcPr.append(element)
 
-def translate_to_mongolian(text):
-    """Перевод на монгольский"""
-    if any(char in text.lower() for char in ['ө', 'ү', 'ё']):
-        return text
+def translate_text(text):
     try:
         return GoogleTranslator(source='auto', target='mn').translate(text)
     except:
         return text
 
-def create_official_table():
+def create_report():
     if not os.path.exists(SOURCE_FILE):
         print(f"❌ Файл не найден: {SOURCE_FILE}")
         return
 
-    print("📂 Читаю задачи...")
+    print("📂 Анализирую задачи...")
     source_doc = docx.Document(SOURCE_FILE)
     
-    # --- СОРТИРОВКА ЗАДАЧ ---
-    # Создаем "корзины" для задач
-    tasks_systems = []
-    tasks_variable = {key: [] for key in VARIABLE_SECTIONS}
-    tasks_support = []
+    # Сортировка
+    buckets = {"SYSTEMS": [], "PLANNING": [], "TRAINING": [], "SUPPORT": []}
 
     for para in source_doc.paragraphs:
         text = para.text.strip()
         if len(text) < 5: continue
-        
         text_lower = text.lower()
         found = False
-        
-        # 1. Проверяем "Системы"
-        if any(k in text_lower for k in SECTION_SYSTEMS["keywords"]):
-            tasks_systems.append(text)
-            continue # Переходим к следующей строке
-
-        # 2. Проверяем переменные разделы
-        for key, config in VARIABLE_SECTIONS.items():
-            if any(k in text_lower for k in config["keywords"]):
-                tasks_variable[key].append(text)
+        for section in [SECTION_TRAINING, SECTION_PLANNING, SECTION_SYSTEMS]:
+            if any(k in text_lower for k in section["keywords"]):
+                buckets[section["key"]].append(text)
                 found = True
                 break
-        
-        if found: continue
-
-        # 3. Всё остальное -> "Поддержка"
-        tasks_support.append(text)
+        if not found: buckets["SUPPORT"].append(text)
 
     # --- СОЗДАНИЕ ДОКУМЕНТА ---
-    print("📝 Генерирую отчет...")
     doc = docx.Document()
-    
-    # Шапка
-    header_text = "МЭДЭЭЛЛИЙН САН, МАРКЕТИНГИЙН ХЭЛТСИЙН\nМЭДЭЭЛЛИЙН САН ХАРИУЦСАН МЭРГЭЖИЛТЭН\nГ. МАЙДАРЫН 2026 ОНЫ 1 ДҮГЭЭР САРЫН ГҮЙЦЭТГЭЛИЙН ТӨЛӨВЛӨГӨӨНИЙ БИЕЛЭЛТ"
-    p = doc.add_paragraph(header_text)
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    for run in p.runs:
-        run.bold = True
-        run.font.size = Pt(10)
-        run.font.name = 'Arial'
 
+    # 1. ДЕЛАЕМ АЛЬБОМНУЮ ОРИЕНТАЦИЮ (LANDSCAPE)
+    section = doc.sections[0]
+    section.orientation = WD_ORIENT.LANDSCAPE
+    # Меняем размеры местами (A4 Landscape)
+    section.page_width = Cm(29.7)
+    section.page_height = Cm(21.0)
+    # Поля (отступы)
+    section.left_margin = Cm(2.0)
+    section.right_margin = Cm(2.0)
+
+    # Шрифт
+    style = doc.styles['Normal']
+    style.font.name = 'Times New Roman'
+    style.font.size = Pt(11)
+
+    # ШАПКА
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.add_run("МЭДЭЭЛЛИЙН САН, МАРКЕТИНГИЙН ХЭЛТСИЙН\n").bold = True
+    p.add_run("МЭДЭЭЛЛИЙН САН ХАРИУЦСАН МЭРГЭЖИЛТЭН\n").bold = True
+    p.add_run("Г. МАЙДАРЫН 2026 ОНЫ 1 ДҮГЭЭР САРЫН ГҮЙЦЭТГЭЛИЙН ТӨЛӨВЛӨГӨӨНИЙ БИЕЛЭЛТ").bold = True
+    
     doc.add_paragraph(datetime.now().strftime("%Y.%m.%d")).alignment = WD_ALIGN_PARAGRAPH.RIGHT
 
-    # Таблица
+    # ТАБЛИЦА
     table = doc.add_table(rows=1, cols=3)
     table.style = 'Table Grid'
+    table.autofit = False 
     
-    # Заголовки таблицы
+    # Ширина колонок (Для Landscape можно сделать шире)
+    table.columns[0].width = Cm(1.5)  # Д/д
+    table.columns[1].width = Cm(6.0)  # Категория
+    table.columns[2].width = Cm(18.0) # Задачи (самая широкая)
+
+    # Заголовки
     hdr_cells = table.rows[0].cells
     hdr_cells[0].text = "Д/д"
-    hdr_cells[1].text = "Зорилтыг хэрэгжүүлэх арга хэмжээ"
+    hdr_cells[1].text = "Зорилтыг хэрэгжүүлэх\nарга хэмжээ"
     hdr_cells[2].text = "Хүрсэн түвшин"
     for c in hdr_cells:
         set_cell_border(c)
         c.paragraphs[0].runs[0].bold = True
+        c.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
 
-    # --- ФУНКЦИЯ ДЛЯ ДОБАВЛЕНИЯ РАЗДЕЛА ---
-    current_number = 1
-
-    def add_section_to_table(title_base, tasks_list):
-        nonlocal current_number
-        if not tasks_list: return # Если задач нет, раздел не создаем
-        
-        # Заголовок раздела (объединяем ячейки)
-        full_title = f"{current_number}. {title_base}"
-        row = table.add_row().cells
-        row[0].merge(row[2])
-        row[0].text = full_title
-        row[0].paragraphs[0].runs[0].bold = True
-        set_cell_border(row[0])
-
-        # Задачи
-        for task in tasks_list:
-            mn_text = translate_to_mongolian(task)
-            r_cells = table.add_row().cells
-            r_cells[0].text = "" # Пусто в первой колонке
-            r_cells[1].text = title_base # Повторяем название раздела
-            r_cells[2].text = mn_text
-            for c in r_cells: set_cell_border(c)
-        
-        current_number += 1 # Увеличиваем номер для следующего раздела
-
-    # --- ЗАПОЛНЯЕМ ПО ПОРЯДКУ ---
+    # --- ФУНКЦИЯ: ОДНА СТРОКА НА КАТЕГОРИЮ ---
+    section_counter = 1
     
-    # 1. Системы (Всегда есть)
-    add_section_to_table(SECTION_SYSTEMS["title_base"], tasks_systems)
+    def add_single_row_section(title, tasks):
+        nonlocal section_counter
+        if not tasks: return
 
-    # 2. Переменные разделы (В том порядке, как они в словаре)
-    for key in VARIABLE_SECTIONS:
-        add_section_to_table(VARIABLE_SECTIONS[key]["title_base"], tasks_variable[key])
+        # Создаем ОДНУ строку
+        row = table.add_row()
+        cells = row.cells
+        
+        # 1. Номер
+        cells[0].text = str(section_counter)
+        cells[0].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        
+        # 2. Название категории
+        cells[1].text = title
+        cells[1].paragraphs[0].runs[0].bold = True
+        
+        # 3. Список задач (в одну ячейку)
+        # Очищаем ячейку (на всякий случай)
+        cells[2].text = "" 
+        
+        for i, task in enumerate(tasks):
+            print(f"   Translating: {task[:15]}...")
+            mn_text = translate_text(task)
+            
+            # Добавляем задачу как параграф внутрь ТОЙ ЖЕ ячейки
+            p = cells[2].add_paragraph(f"- {mn_text}")
+            # Делаем маленький отступ между задачами, если нужно
+            p.paragraph_format.space_after = Pt(2)
 
-    # 3. Поддержка (Всегда есть)
-    add_section_to_table(SECTION_SUPPORT["title_base"], tasks_support)
+        # Выравнивание по вертикали (чтобы текст был посередине высоты)
+        for c in cells:
+            set_cell_border(c)
+            c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
 
-    # Подпись
+        section_counter += 1
+
+    # ЗАПУСК
+    print("🔄 Заполняю таблицу (Landscape)...")
+    add_single_row_section(SECTION_SYSTEMS["title"], buckets["SYSTEMS"])
+    add_single_row_section(SECTION_PLANNING["title"], buckets["PLANNING"])
+    add_single_row_section(SECTION_TRAINING["title"], buckets["TRAINING"])
+    add_single_row_section("Цаг үеийн\nбусад ажил", buckets["SUPPORT"])
+
+    # ПОДВАЛ
     doc.add_paragraph("\n")
     doc.add_paragraph("ТАЙЛАН БИЧСЭН:\t\t\t\t\t\tГ. МАЙДАР")
-
+    
     output_path = os.path.join(os.path.dirname(SOURCE_FILE), OUTPUT_FILENAME)
     doc.save(output_path)
-    print(f"✅ Готово! Файл: {output_path}")
+    print(f"✅ ОТЧЕТ ГОТОВ!\nФайл: {output_path}")
 
 if __name__ == "__main__":
-    create_official_table()
-    
+    create_report()
